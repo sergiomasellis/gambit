@@ -2,7 +2,8 @@
 
 import os
 import subprocess
-from typing import List, Optional
+import uuid
+from typing import List, Optional, Dict, Any
 
 
 def execute_command(command: str, logger: Optional[callable] = None) -> str:
@@ -89,6 +90,46 @@ def search_files(pattern: str, path: str = ".", logger: Optional[callable] = Non
         return str(e)
 
 
+def add_todo(task_id: str, texts: List[str], store: Dict[str, List[Dict[str, Any]]], logger: Optional[callable] = None) -> dict:
+    """Add multiple todo items to the provided in-memory task store.
+
+    This is a module-level helper so callers (and tests) can reuse the
+    implementation independently of the agent tool wrapper. Each todo will be
+    assigned a UUID hex id and default status 'idle'.
+    """
+    if logger:
+        logger(f"Adding {len(texts)} todos to task {task_id}")
+    todos: List[Dict[str, Any]] = []
+    bucket = store.setdefault(task_id, [])
+    for t in texts:
+        todo = {
+            "id": uuid.uuid4().hex,
+            "status": "idle",
+            "text": t,
+        }
+        bucket.append(todo)
+        if logger:
+            logger(f"Added todo: {todo} to task: {task_id}")
+        todos.append(todo)
+    return {"task_id": task_id, "todos": todos}
+
+
+def set_todo_status(task_id: str, todo_id: str, status: str, store: Dict[str, List[Dict[str, Any]]], logger: Optional[callable] = None) -> dict:
+    """Set the status of a todo item for the given task in the provided store.
+
+    Returns a simple status object indicating success or failure.
+    """
+    if logger:
+        logger(f"Setting status for todo {todo_id} on task {task_id} -> {status}")
+    for todo in store.get(task_id, []):
+        if todo.get("id") == todo_id:
+            todo["status"] = status
+            if logger:
+                logger(f"Todo {todo_id} updated: {todo}")
+            return {"status": "success", "task_id": task_id, "todo": todo}
+    return {"status": "not_found", "task_id": task_id, "todo_id": todo_id}
+
+
 def get_tools(logger: Optional[callable] = None) -> List:
     """Return the list of tools for the agent.
 
@@ -98,6 +139,11 @@ def get_tools(logger: Optional[callable] = None) -> List:
     underlying helper implementations above and capture the optional
     logger.
     """
+
+    # Per-agent in-memory storage for todos grouped by a task id. This keeps the
+    # implementation simple and side-effect free on disk while remaining useful
+    # for agents that call these tools during a single run.
+    todos_by_task: Dict[str, List[Dict[str, Any]]] = {}
 
     def execute_command_tool(command: str) -> str:
         """Execute a shell command and return its output."""
@@ -118,6 +164,14 @@ def get_tools(logger: Optional[callable] = None) -> List:
     def search_files_tool(pattern: str, path: str = ".") -> str:
         """Search for a pattern in files under path and return matching lines."""
         return search_files(pattern, path, logger)
+    
+    def add_todo_tool(task_id: str, texts: List[str]) -> dict:
+        """Tool wrapper for add_todo; uses the per-agent in-memory store."""
+        return add_todo(task_id, texts, todos_by_task, logger)
+
+    def set_todo_status_tool(task_id: str, todo_id: str, status: str) -> dict:
+        """Tool wrapper for set_todo_status; uses the per-agent in-memory store."""
+        return set_todo_status(task_id, todo_id, status, todos_by_task, logger)
 
     return [
         execute_command_tool,
@@ -125,4 +179,6 @@ def get_tools(logger: Optional[callable] = None) -> List:
         write_file_tool,
         list_directory_tool,
         search_files_tool,
+        add_todo_tool,
+        set_todo_status_tool,
     ]

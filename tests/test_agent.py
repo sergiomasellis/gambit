@@ -19,4 +19,5 @@ def test_agent_run_without_key():
 def test_tools_import():
     from gambit_coding_agent.tools import get_tools
     tools = get_tools()
-    assert len(tools) == 5  # execute_command, read_file, write_file, list_directory, search_files
+    # now includes add_todo and set_todo_status
+    assert len(tools) == 7  # execute_command, read_file, write_file, list_directory, search_files, add_todo, set_todo_status

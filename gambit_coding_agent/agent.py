@@ -65,7 +65,26 @@ class CodingAgent:
                         model=self.model,
                     )
                     tools = get_tools(logger=self.logger)
-                    self._agent = create_react_agent(llm, tools)
+
+                    # Load an optional system prompt from the prompts directory
+                    system_prompt = None
+                    try:
+                        prompts_dir = os.path.join(os.path.dirname(__file__), "prompts")
+                        prompt_path = os.path.join(prompts_dir, "system.prompt.md")
+                        if os.path.exists(prompt_path):
+                            with open(prompt_path, "r", encoding="utf-8") as _f:
+                                system_prompt = _f.read()
+                    except Exception:
+                        # Don't fail initialization for prompt read errors; record via logger if present
+                        try:
+                            if self.logger:
+                                self.logger("Warning: failed to read system prompt; continuing without it.")
+                        except Exception:
+                            pass
+
+                    # Pass the system prompt (or None) to create_react_agent. The prebuilt function
+                    # accepts `prompt` and will handle None gracefully.
+                    self._agent = create_react_agent(llm, tools, prompt=system_prompt)
                 except Exception:
                     # Keep the exception text for diagnostics but don't expose secrets
                     try:
