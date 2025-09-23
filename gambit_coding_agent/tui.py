@@ -3,7 +3,9 @@
 import asyncio
 
 from textual.app import App, ComposeResult
-from textual.widgets import Header, Footer, Input, Markdown
+from textual.widgets import Header, Footer, Input, Markdown, Static
+from rich.text import Text
+from rich.markup import escape
 from textual.containers import VerticalScroll
 from .agent import CodingAgent
 
@@ -51,13 +53,17 @@ class CodingAgentApp(App):
         """Log a status message to the TUI."""
         # Ensure UI updates happen on the main thread since tools may call
         # this logger from background threads.
+        # Escape the message to avoid user-supplied markup being interpreted
+        # and render it with Rich markup so [dim] is applied as a style.
+        safe_msg = Text.from_markup(f"[dim]{escape(message)}[/dim]")
+        widget = Static(safe_msg)
         try:
             # mount a slim status line in the chat view from other threads
-            self.call_from_thread(self.chat_view.mount, Markdown(f"[dim]{message}[/dim]"))
+            self.call_from_thread(self.chat_view.mount, widget)
         except Exception:
             # Fallback: attempt direct mount
             try:
-                self.chat_view.mount(Markdown(f"[dim]{message}[/dim]"))
+                self.chat_view.mount(widget)
             except Exception:
                 pass
 
