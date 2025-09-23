@@ -20,7 +20,7 @@ from .agent import CodingAgent
 from .slash_commands import list_commands as list_slash_commands
 
 
-class CodingAgentApp(App):
+class Gambit(App):
     """TUI for interacting with the coding agent."""
 
     CSS = """

@@ -5,8 +5,8 @@ def main(argv=None):
         argv = sys.argv[1:]
     if len(argv) >= 1 and argv[0] == "tui":
         try:
-            from gambit_coding_agent.tui import CodingAgentApp
-            app = CodingAgentApp()
+            from gambit_coding_agent.tui import Gambit
+            app = Gambit()
             app.run()
         except Exception as e:
             print(f"Error running TUI: {e}")
