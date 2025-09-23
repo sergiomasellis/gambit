@@ -7,4 +7,10 @@ setup(
     author="Your Name",
     packages=find_packages(),
     install_requires=[],
+    entry_points={
+        "console_scripts": [
+            # creates a `gambit` command that calls gambit_coding_agent.cli:main
+            "gambit=gambit_coding_agent.cli:main",
+        ]
+    },
 )

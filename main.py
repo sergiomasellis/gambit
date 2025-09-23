@@ -21,6 +21,15 @@ def main(argv=None):
         # run the ASGI app
         uvicorn.run("gambit_coding_agent.server:app", host="127.0.0.1", port=8000, reload=False)
         return 0
+    elif len(argv) >= 1 and argv[0] == "headless":
+        # Delegate to the CLI module so headless behavior is centralized.
+        try:
+            # Pass the rest of argv to the CLI
+            from gambit_coding_agent import cli
+            return cli.main(argv[1:])
+        except Exception as e:
+            print(f"Error running headless mode: {e}")
+            return 1
     print("Usage: python main.py tui (for TUI) or python main.py uv (for server)")
 
 

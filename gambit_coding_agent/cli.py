@@ -1,6 +1,9 @@
 """Small CLI for the CodingAgent.
 
 Usage: import and call main() or run `python -m gambit_coding_agent.cli`.
+
+This CLI supports a headless mode via `--message` / `-m` which will send
+the provided message directly to the agent (bypassing file/stdin processing).
 """
 from __future__ import annotations
 
@@ -13,10 +16,17 @@ from .agent import CodingAgent
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gambit-agent")
     parser.add_argument("file", nargs="?", help="Path to a code file to explain. If omitted, reads stdin.")
+    # Headless mode: provide a message directly on the command line
+    parser.add_argument("--message", "-m", help="Run the agent headless with this message (bypasses file/stdin).")
     parser.add_argument("--init", action="store_true", help="Run the bundled init prompt and write AGENTS.md to the current directory.")
     args = parser.parse_args(argv)
 
-    if args.file:
+    # If a message is provided, treat this as headless mode and bypass
+    # the usual file/stdin explanation flow.
+    code = None
+    if args.message is not None:
+        code = args.message
+    elif args.file:
         try:
             with open(args.file, "r", encoding="utf-8") as f:
                 code = f.read()
@@ -46,14 +56,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     try:
-        # Fallback: explain the supplied code or stdin. The agent exposes
-        # explain_code via the CLI originally; if it's not present fall back
-        # to run().
-        if hasattr(agent, "explain_code"):
-            explanation = agent.explain_code(code)
+        # If the agent provides an explain_code helper use it for code
+        # explanation tasks; otherwise call run(). If headless message was
+        # provided, we always call run() with that message.
+        if args.message is not None:
+            result = agent.run(code)
         else:
-            explanation = agent.run(code)
-        print(explanation)
+            if hasattr(agent, "explain_code"):
+                result = agent.explain_code(code)
+            else:
+                result = agent.run(code)
+        print(result)
         return 0
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

@@ -140,6 +140,43 @@ pytest tests/test_agent.py::test_some_function
 - Follow the code style guidelines in AGENTS.md.
 - Dependencies are managed via `pyproject.toml`.
 
+## Local development / CLI
+
+You can install the package into a local virtual environment so a `gambit` command
+is available while the venv is activated. This is the recommended workflow for
+development.
+
+1. Create and activate a virtualenv from the project root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+2. Bootstrap and upgrade packaging tools (if needed), then install editable:
+
+```powershell
+.\.venv\Scripts\python.exe -m ensurepip --upgrade
+.\.venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
+.\.venv\Scripts\python.exe -m pip install -e .
+```
+
+3. With the venv activated you can run:
+
+```powershell
+gambit -m "Explain the Observer pattern in Python."
+```
+
+Immediate (no-install) alternative
+- If you prefer not to install, the repo includes two lightweight shims in the
+  project root:
+
+  - `gambit.ps1` — PowerShell shim: `.\gambit.ps1 -m "message"`
+  - `gambit.cmd` — CMD shim: `.\gambit.cmd -m "message"`
+
+  These call `python -m gambit_coding_agent.cli` using the active `python` and
+  are useful for quick testing without installing into a venv.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
