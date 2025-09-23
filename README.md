@@ -2,6 +2,9 @@
 
 A tiny coding agent powered by LangChain and OpenAI-compatible APIs (via OpenRouter) to explain code snippets or respond to general messages about coding. It also supports tool usage for file operations and command execution in a controlled environment.
 
+<img width="1275" height="789" alt="image" src="https://github.com/user-attachments/assets/35643b5c-0b1c-48fd-8b17-f0008617f352" />
+
+
 ## Installation
 
 1. Ensure you have Python >=3.12.
