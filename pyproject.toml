@@ -22,3 +22,9 @@ dependencies = [
 [project.scripts]
 # PEP 621 entry to create a `gambit` console script for modern installers
 gambit = "gambit_coding_agent.cli:main"
+
+[dependency-groups]
+dev = [
+    "coverage>=7.10.7",
+    "pytest-cov>=7.0.0",
+]

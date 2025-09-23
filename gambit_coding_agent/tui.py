@@ -18,6 +18,7 @@ from rich.markup import escape
 from textual.containers import VerticalScroll
 from .agent import CodingAgent
 from .slash_commands import list_commands as list_slash_commands
+from .slash_commands import EXIT_SENTINEL
 
 
 class Gambit(App):
@@ -60,18 +61,18 @@ class Gambit(App):
         except Exception:
             self.footer_widget = None
         # seed the chat view with a welcome message (ASCII art box + banner)
-        ascii_art = """
+        ascii_art = r"""
     ╭──────────────────────────╮
     │ ❖ Welcome to Gambit      │
     ╰──────────────────────────╯
 
-    $$$$$$\                          $$\       $$\   $$\     
+     $$$$$$\                          $$\       $$\   $$\     
     $$  __$$\                         $$ |      \__|  $$ |    
     $$ /  \__| $$$$$$\  $$$$$$\$$$$\  $$$$$$$\  $$\ $$$$$$\   
     $$ |$$$$\  \____$$\ $$  _$$  _$$\ $$  __$$\ $$ |\_$$  _|  
     $$ |\_$$ | $$$$$$$ |$$ / $$ / $$ |$$ |  $$ |$$ |  $$ |    
     $$ |  $$ |$$  __$$ |$$ | $$ | $$ |$$ |  $$ |$$ |  $$ |$$\ 
-    \$$$$$$  |\$$$$$$$ |$$ | $$ | $$ |$$$$$$$  |$$ |  \$$$$  |
+    \$$$$$$  |\$$$$$$$ |$$ | $$ | $$ |$$$$$$$  |$$ |  \$$$$ |
     \______/  \_______|\__| \__| \__|\_______/ \__|   \____/ 
                                                           
                                                           
@@ -272,6 +273,25 @@ class Gambit(App):
             async def _run_slash() -> None:
                 try:
                     result = await asyncio.to_thread(handler, self.agent, os.getcwd(), arg_text, self.log_status_message)
+                    # If the handler returned the EXIT_SENTINEL, perform a
+                    # graceful shutdown of the app.
+                    if result == EXIT_SENTINEL:
+                        # show a short final message then exit on the main loop
+                        try:
+                            await self._mount_and_scroll(Markdown("*Exiting...*"))
+                        except Exception:
+                            pass
+                        try:
+                            # App.exit() will stop the Textual app cleanly.
+                            self.exit()
+                        except Exception:
+                            # As a fallback, stop the asyncio loop.
+                            try:
+                                loop = asyncio.get_event_loop()
+                                loop.stop()
+                            except Exception:
+                                pass
+                        return
                     await self._mount_and_scroll(Markdown(result))
                 except Exception as e:
                     await self._mount_and_scroll(Markdown(f"**Error running /{cmd}:** {e}"))

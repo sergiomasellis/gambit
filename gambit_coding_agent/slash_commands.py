@@ -19,6 +19,11 @@ SlashHandler = Callable[[CodingAgent, str, str, Optional[Callable[[str], None]]]
 
 _registry: Dict[str, SlashHandler] = {}
 
+# Special sentinel value returned by a slash handler to indicate the UI
+# should exit. Handlers may return this string (exact match) to request a
+# graceful shutdown of the TUI.
+EXIT_SENTINEL = "__GAMBIT_EXIT__"
+
 
 def register(name: str, func: SlashHandler) -> None:
     """Register a slash command handler."""
@@ -72,3 +77,21 @@ def _init_handler(agent: CodingAgent, cwd: str, arg_text: str, logger: Optional[
 
 # Register the default commands
 register("init", _init_handler)
+
+
+def _quit_handler(agent: CodingAgent, cwd: str, arg_text: str, logger: Optional[Callable[[str], None]] = None) -> str:
+    """Request that the TUI exit.
+
+    This handler returns the EXIT_SENTINEL string which the TUI recognizes
+    and uses to perform a graceful shutdown. It also logs a short status
+    message if a logger was provided.
+    """
+    if logger is not None:
+        try:
+            logger("Quitting application...")
+        except Exception:
+            pass
+    return EXIT_SENTINEL
+
+
+register("quit", _quit_handler)

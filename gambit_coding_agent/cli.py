@@ -56,16 +56,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     try:
-        # If the agent provides an explain_code helper use it for code
-        # explanation tasks; otherwise call run(). If headless message was
+        # If headless message was
         # provided, we always call run() with that message.
         if args.message is not None:
             result = agent.run(code)
-        else:
-            if hasattr(agent, "explain_code"):
-                result = agent.explain_code(code)
-            else:
-                result = agent.run(code)
         print(result)
         return 0
     except ValueError as e:

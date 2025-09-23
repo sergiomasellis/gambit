@@ -12,6 +12,8 @@ def execute_command(command: str, logger: Optional[callable] = None) -> str:
         logger(f"Executing command: {command}")
     try:
         result = subprocess.run(command, shell=True, capture_output=True, text=True)
+        if logger:
+            logger(f"{result.stdout + result.stderr}")
         return result.stdout + result.stderr
     except Exception as e:
         return str(e)
@@ -23,7 +25,10 @@ def read_file(file_path: str, logger: Optional[callable] = None) -> str:
         logger(f"Reading file: {file_path}")
     try:
         with open(file_path, 'r') as f:
-            return f.read()
+            file_content = f.read()
+            if logger:
+                logger(f"{file_content[:200]}")
+            return file_content
     except Exception as e:
         return str(e)
 
@@ -45,7 +50,10 @@ def list_directory(path: str, logger: Optional[callable] = None) -> str:
     if logger:
         logger(f"Listing directory: {path}")
     try:
-        return '\n'.join(os.listdir(path))
+        result = '\n'.join(os.listdir(path))
+        if logger:
+            logger(f"{result}")
+        return result
     except Exception as e:
         return str(e)
 

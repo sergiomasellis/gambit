@@ -95,29 +95,13 @@ class CodingAgent:
                         self.last_init_error = "initialization failed"
                     self._agent = None
 
-    def diagnose(self) -> dict:
-        """Return non-sensitive diagnostics about initialization.
-
-        Does not include the API key itself.
-        """
-        return {
-            "api_key_set": bool(self.api_key),
-            "api_key_provided_explicitly": self._api_key_provided,
-            "has_create_react_agent": create_react_agent is not None,
-            "has_chat_openai": ChatOpenAI is not None,
-            "has_convert_to_secret_str": convert_to_secret_str is not None,
-            "agent_initialized": bool(self._agent),
-            "model": self.model,
-            "last_init_error": self.last_init_error,
-        }
-
     def run(self, query: str) -> str:
         """Run the agent with a query and return the response."""
         if not self._agent:
             return "Agent not initialized. Check API key and dependencies."
 
         try:
-            response = self._agent.invoke({"messages": [("human", query)]})
+            response = self._agent.invoke({"messages": [("human", query)]}, {"recursion_limit": 400})
             return response["messages"][-1].content
         except Exception as e:
             return f"Error running agent: {e}"
