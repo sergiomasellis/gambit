@@ -1,8 +1,10 @@
 """Textual TUI for the coding agent."""
 
+import asyncio
+
 from textual.app import App, ComposeResult
-from textual.widgets import Header, Footer, Input, Log
-from textual.containers import Vertical
+from textual.widgets import Header, Footer, Input, Markdown
+from textual.containers import VerticalScroll
 from .agent import CodingAgent
 
 
@@ -17,37 +19,79 @@ class CodingAgentApp(App):
         dock: bottom;
         height: 3;
     }
-    #log {
-        dock: bottom;
+    #chat-view {
+        dock: top;
+    }
+    Markdown {
+        padding: 1;
     }
     """
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Vertical(
-            Log(id="log"),
-            Input(placeholder="Enter your query...", id="input")
-        )
-        yield Footer()
+        yield VerticalScroll(id="chat-view")
+        yield Input(placeholder="Enter your query...", id="input")
+        # yield Footer()
 
     def on_mount(self) -> None:
-        self.log_widget = self.query_one("#log", Log)
+        # chat view will contain successive Markdown widgets
+        self.chat_view = self.query_one("#chat-view")
         self.input_widget = self.query_one("#input", Input)
-        self.log_widget.write_line("Coding Agent TUI started. Type your query and press Enter.")
+        # seed the chat view with a welcome message
+        self.chat_view.mount(Markdown("# Coding Agent TUI\n\nCoding Agent TUI started. Type your query and press Enter."))
         try:
             self.agent = CodingAgent(logger=self.log_status_message)
-            self.log_widget.write_line("Agent initialized successfully.")
+            self.chat_view.mount(Markdown("**Agent initialized successfully.**"))
+            # self.markdown_widget.update("Agent initialized successfully.")
         except Exception as e:
-            self.log_widget.write_line(f"Error initializing agent: {e}")
+            self.chat_view.mount(Markdown(f"**Error initializing agent:** {e}"))
+            # self.markdown_widget.update(f"Error initializing agent: {e}")
 
     def log_status_message(self, message: str) -> None:
         """Log a status message to the TUI."""
-        self.log_widget.write_line(f"[dim]{message}[/dim]")
+        # Ensure UI updates happen on the main thread since tools may call
+        # this logger from background threads.
+        try:
+            # mount a slim status line in the chat view from other threads
+            self.call_from_thread(self.chat_view.mount, Markdown(f"[dim]{message}[/dim]"))
+        except Exception:
+            # Fallback: attempt direct mount
+            try:
+                self.chat_view.mount(Markdown(f"[dim]{message}[/dim]"))
+            except Exception:
+                pass
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Handle user input without blocking the UI.
+
+        The agent.run call is potentially blocking. Run it in a thread so the
+        Textual event loop remains responsive. Tools will call the logger
+        provided to the agent which is now thread-safe via call_from_thread.
+        """
         query = event.value
-        if query:
-            self.log_widget.write_line(f"> {query}")
-            response = self.agent.run(query)
-            self.log_widget.write_line(response)
-            self.input_widget.value = ""
+        if not query:
+            return
+
+        # Echo the user's query immediately in the chat view
+        await self.chat_view.mount(Markdown(f"**> {query}**"))
+
+        # Show a short-lived generating indicator so the user knows work is
+        # in progress. Tool messages will also be displayed via the logger.
+        await self.chat_view.mount(Markdown("*Generating...*"))
+
+        # Run the agent in a thread to avoid blocking the UI.
+        async def _run_agent() -> None:
+            try:
+                response = await asyncio.to_thread(self.agent.run, query)
+                # Response handling happens on the main thread (we're back
+                # in the event loop after awaiting to_thread) so it's safe to
+                # mount the response as markdown in the chat view.
+                await self.chat_view.mount(Markdown(response))
+            except Exception as e:
+                await self.chat_view.mount(Markdown(f"**Error running agent:** {e}"))
+            finally:
+                # Clear input so the user can type the next query.
+                self.input_widget.value = ""
+
+        # Fire-and-forget the background task; Textual will keep running.
+        asyncio.create_task(_run_agent())
